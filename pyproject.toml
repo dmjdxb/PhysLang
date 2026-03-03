@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "physlang"
-version = "0.1.0"
+version = "0.1.1"
 description = "Write math, run code. A DSL for mathematical physics."
 readme = "README.md"
 license = {text = "Apache-2.0"}

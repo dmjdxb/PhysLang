@@ -244,7 +244,7 @@ def repl(backend: str = "numpy"):
     """Start the interactive PhysLang REPL."""
     from . import parse, compile_to_python, compile_to_jax, execute
     
-    print("PhysLang v0.1.0")
+    print("PhysLang v0.1.1")
     print("Type 'help' for commands, 'quit' to exit.")
     if HAS_READLINE:
         print("Tab completion enabled for LaTeX symbols.")
@@ -433,7 +433,7 @@ def main():
     parser.add_argument(
         '--version',
         action='version',
-        version='PhysLang 0.1.0'
+        version='PhysLang 0.1.1'
     )
     
     parser.add_argument(

@@ -192,11 +192,19 @@ def install_desktop_macos() -> bool:
     (contents_dir / 'Info.plist').write_text(plist_content)
     
     print(f"✓ Application created: {app_dir}")
-    print("  You can find PhysLang IDE in your Applications folder")
-    
-    # Also add to Dock (optional)
-    print("  Tip: Drag the app to your Dock for quick access")
-    
+
+    # Create Desktop alias so the user sees it immediately
+    desktop_dir = Path.home() / 'Desktop'
+    if desktop_dir.exists():
+        desktop_link = desktop_dir / 'PhysLang IDE'
+        try:
+            if desktop_link.exists() or desktop_link.is_symlink():
+                desktop_link.unlink()
+            os.symlink(str(app_dir), str(desktop_link))
+            print(f"✓ Desktop shortcut created: {desktop_link}")
+        except OSError:
+            print("  You can find PhysLang IDE in your Applications folder")
+
     return True
 
 
