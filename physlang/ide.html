@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhysLang IDE</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root { --bg-dark: #0f172a; --bg-medium: #1e293b; --bg-light: #334155; --border: #475569; --text: #f1f5f9; --text-muted: #94a3b8; --text-dim: #64748b; --blue: #3b82f6; --green: #22c55e; --purple: #a855f7; --red: #dc2626; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, var(--bg-dark) 0%, var(--bg-medium) 100%); color: var(--text); min-height: 100vh; }
+        header { background: rgba(30, 41, 59, 0.9); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; position: sticky; top: 0; z-index: 100; }
+        .header-content { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+        .logo { font-size: 1.5rem; font-weight: 700; background: linear-gradient(90deg, var(--blue), var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .logo-sub { font-size: 0.8rem; color: var(--text-muted); }
+        .tabs { display: flex; background: var(--bg-light); border-radius: 8px; padding: 4px; }
+        .tab { padding: 0.5rem 1.25rem; border: none; background: transparent; color: var(--text-muted); font-size: 0.875rem; font-weight: 500; cursor: pointer; border-radius: 6px; }
+        .tab.active-math { background: var(--blue); color: white; }
+        .tab.active-python { background: var(--green); color: white; }
+        .tab.active-jax { background: var(--purple); color: white; }
+        .btn { padding: 0.5rem 1rem; border: none; border-radius: 8px; font-size: 0.875rem; font-weight: 500; cursor: pointer; }
+        .btn-secondary { background: var(--bg-light); color: var(--text); }
+        .btn-green { background: var(--green); color: white; }
+        .btn-purple { background: var(--purple); color: white; }
+        .btn-blue { background: var(--blue); color: white; }
+        .btn-danger { background: var(--red); color: white; }
+        .buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .main-container { display: flex; height: calc(100vh - 130px); }
+        .sidebar { width: 200px; background: rgba(30, 41, 59, 0.5); border-right: 1px solid var(--border); padding: 1rem; overflow-y: auto; }
+        .sidebar h3 { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.75rem; }
+        .symbol-category { margin-bottom: 1rem; }
+        .symbol-category-name { font-size: 0.7rem; color: var(--text-dim); margin-bottom: 0.4rem; }
+        .symbol-grid { display: flex; flex-wrap: wrap; gap: 3px; }
+        .symbol-btn { width: 28px; height: 28px; border: none; background: var(--bg-light); color: var(--text); font-size: 0.95rem; border-radius: 4px; cursor: pointer; }
+        .symbol-btn:hover { background: var(--blue); }
+        .editor-container { flex: 1; padding: 1rem; display: flex; flex-direction: column; }
+        .editor-box { background: rgba(30, 41, 59, 0.8); border: 1px solid var(--border); border-radius: 10px; flex: 1; display: flex; flex-direction: column; }
+        .editor-header { padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
+        .editor-title { font-size: 0.8rem; color: var(--text-muted); }
+        .editor-stats { font-size: 0.75rem; color: var(--text-dim); }
+        .editor-textarea { flex: 1; width: 100%; padding: 1rem; border: none; background: transparent; color: var(--text); font-family: monospace; font-size: 0.95rem; line-height: 1.6; resize: none; outline: none; }
+        .editor-textarea.python-editor { color: #86efac; }
+        .editor-textarea.jax-editor { color: #c4b5fd; }
+        .actions-bar { padding: 0.5rem 1rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; background: rgba(15, 23, 42, 0.5); }
+        .action-group { display: flex; gap: 0.5rem; }
+        .btn-sm { padding: 0.4rem 0.75rem; font-size: 0.8rem; }
+        .status-text { font-size: 0.75rem; color: var(--text-dim); }
+        .status-text.success { color: var(--green); }
+        .hidden { display: none !important; }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal { background: var(--bg-medium); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; max-width: 400px; width: 90%; }
+        .modal-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.75rem; }
+        .modal-message { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+        .modal-buttons { display: flex; gap: 0.75rem; justify-content: flex-end; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <div><div class="logo">PhysLang IDE</div><div class="logo-sub">Write math. Get real Python/JAX code.</div></div>
+            <div class="tabs">
+                <button class="tab active-math" data-view="math" onclick="switchView('math')">Math</button>
+                <button class="tab" data-view="python" onclick="switchView('python')">Python</button>
+                <button class="tab" data-view="jax" onclick="switchView('jax')">JAX</button>
+            </div>
+            <div class="buttons">
+                <button class="btn btn-secondary" onclick="toggleSidebar()">Symbols</button>
+                <button class="btn btn-secondary" onclick="downloadFile('txt')">Save .txt</button>
+                <button class="btn btn-green" onclick="downloadFile('py')">Save .py</button>
+                <button class="btn btn-purple" onclick="downloadFile('jax')">Save JAX</button>
+            </div>
+        </div>
+    </header>
+    <div class="main-container">
+        <aside class="sidebar" id="sidebar">
+            <h3>Symbols</h3>
+            <div class="symbol-category"><div class="symbol-category-name">Greek</div><div class="symbol-grid" id="greek"></div></div>
+            <div class="symbol-category"><div class="symbol-category-name">Calculus</div><div class="symbol-grid" id="calculus"></div></div>
+            <div class="symbol-category"><div class="symbol-category-name">Operators</div><div class="symbol-grid" id="operators"></div></div>
+            <div class="symbol-category"><div class="symbol-category-name">Superscripts</div><div class="symbol-grid" id="superscripts"></div></div>
+            <div class="symbol-category"><div class="symbol-category-name">Subscripts</div><div class="symbol-grid" id="subscripts"></div></div>
+        </aside>
+        <main class="editor-container">
+            <div class="editor-box" id="math-panel">
+                <div class="editor-header"><span class="editor-title">Math Editor</span><span class="editor-stats" id="math-stats">0 lines</span></div>
+                <textarea class="editor-textarea" id="math-editor" spellcheck="false"></textarea>
+                <div class="actions-bar">
+                    <div class="action-group">
+                        <button class="btn btn-sm btn-secondary" onclick="copyContent('math')">Copy</button>
+                        <button class="btn btn-sm btn-secondary" onclick="clearContent('math')">Clear</button>
+                        <button class="btn btn-sm btn-blue" onclick="generateCode()">Generate Code</button>
+                    </div>
+                    <span class="status-text" id="math-status"></span>
+                </div>
+            </div>
+            <div class="editor-box hidden" id="python-panel">
+                <div class="editor-header"><span class="editor-title">Python (NumPy/SciPy)</span><span class="editor-stats" id="python-stats">0 lines</span></div>
+                <textarea class="editor-textarea python-editor" id="python-editor" spellcheck="false"></textarea>
+                <div class="actions-bar">
+                    <div class="action-group">
+                        <button class="btn btn-sm btn-secondary" onclick="copyContent('python')">Copy</button>
+                        <button class="btn btn-sm btn-secondary" onclick="clearContent('python')">Clear</button>
+                        <button class="btn btn-sm btn-green" onclick="downloadFile('py')">Download</button>
+                    </div>
+                    <span class="status-text" id="python-status"></span>
+                </div>
+            </div>
+            <div class="editor-box hidden" id="jax-panel">
+                <div class="editor-header"><span class="editor-title">JAX (GPU + Autodiff)</span><span class="editor-stats" id="jax-stats">0 lines</span></div>
+                <textarea class="editor-textarea jax-editor" id="jax-editor" spellcheck="false"></textarea>
+                <div class="actions-bar">
+                    <div class="action-group">
+                        <button class="btn btn-sm btn-secondary" onclick="copyContent('jax')">Copy</button>
+                        <button class="btn btn-sm btn-secondary" onclick="clearContent('jax')">Clear</button>
+                        <button class="btn btn-sm btn-purple" onclick="downloadFile('jax')">Download</button>
+                    </div>
+                    <span class="status-text" id="jax-status"></span>
+                </div>
+            </div>
+        </main>
+    </div>
+    <div class="modal-overlay hidden" id="confirm-modal">
+        <div class="modal">
+            <div class="modal-title">Clear Content?</div>
+            <div class="modal-message">Are you sure? This cannot be undone.</div>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-danger" id="modal-confirm-btn">Clear</button>
+            </div>
+        </div>
+    </div>
+    <script>
+const SYMBOLS = {
+    greek: '\u03b1 \u03b2 \u03b3 \u03b4 \u03b5 \u03b6 \u03b7 \u03b8 \u03bc \u03bd \u03c0 \u03c1 \u03c3 \u03c4 \u03c6 \u03c8 \u03c9 \u0393 \u0394 \u03a3 \u03a6 \u03a9',
+    calculus: '\u2211 \u220f \u222b \u2202 \u2207 \u221e \u221a',
+    operators: '\u00d7 \u00b7 \u00b1 \u00f7',
+    superscripts: '\u2070 \u00b9 \u00b2 \u00b3 \u2074 \u2075 \u2076 \u2077 \u2078 \u2079',
+    subscripts: '\u2080 \u2081 \u2082 \u2083 \u2084 \u2085 \u2086 \u2087 \u2088 \u2089'
+};
+
+const LATEX = {'\\\\alpha':'\u03b1','\\\\beta':'\u03b2','\\\\gamma':'\u03b3','\\\\delta':'\u03b4','\\\\theta':'\u03b8','\\\\pi':'\u03c0','\\\\mu':'\u03bc','\\\\sigma':'\u03c3','\\\\phi':'\u03c6','\\\\omega':'\u03c9','\\\\Sigma':'\u03a3','\\\\Phi':'\u03a6','\\\\Omega':'\u03a9','\\\\sum':'\u2211','\\\\int':'\u222b','\\\\infty':'\u221e','\\\\partial':'\u2202','\\\\nabla':'\u2207','\\\\pm':'\u00b1','\\\\times':'\u00d7','\\\\sqrt':'\u221a','^0':'\u2070','^1':'\u00b9','^2':'\u00b2','^3':'\u00b3','^4':'\u2074','^5':'\u2075','^6':'\u2076','^7':'\u2077','^8':'\u2078','^9':'\u2079','_0':'\u2080','_1':'\u2081','_2':'\u2082','_3':'\u2083','_4':'\u2084','_5':'\u2085'};
+
+// COMPILER MAPPINGS
+const GREEK_TO_PY = {
+    '\u03b1':'alpha','\u03b2':'beta','\u03b3':'gamma','\u03b4':'delta','\u03b5':'epsilon',
+    '\u03b6':'zeta','\u03b7':'eta','\u03b8':'theta','\u03b9':'iota','\u03ba':'kappa',
+    '\u03bb':'lambda_','\u03bc':'mu','\u03bd':'nu','\u03be':'xi','\u03c0':'np.pi',
+    '\u03c1':'rho','\u03c3':'sigma','\u03c4':'tau','\u03c5':'upsilon','\u03c6':'phi',
+    '\u03c7':'chi','\u03c8':'psi','\u03c9':'omega',
+    '\u0393':'Gamma','\u0394':'Delta','\u0398':'Theta','\u039b':'Lambda',
+    '\u039e':'Xi','\u03a0':'Pi','\u03a3':'Sigma_','\u03a6':'Phi','\u03a8':'Psi','\u03a9':'Omega',
+    '\u210f':'hbar','\u221e':'np.inf'
+};
+
+const SUP_TO_DIGIT = {'\u2070':'0','\u00b9':'1','\u00b2':'2','\u00b3':'3','\u2074':'4','\u2075':'5','\u2076':'6','\u2077':'7','\u2078':'8','\u2079':'9','\u207f':'n'};
+const SUB_TO_DIGIT = {'\u2080':'0','\u2081':'1','\u2082':'2','\u2083':'3','\u2084':'4','\u2085':'5','\u2086':'6','\u2087':'7','\u2088':'8','\u2089':'9'};
+
+let currentView = 'math', pendingClear = null;
+
+document.addEventListener('DOMContentLoaded', () => { initPalette(); initEditors(); loadContent(); initModal(); });
+
+function initPalette() {
+    for (const [id, syms] of Object.entries(SYMBOLS)) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        syms.split(' ').forEach(s => {
+            if (!s) return;
+            const btn = document.createElement('button');
+            btn.className = 'symbol-btn';
+            btn.textContent = s;
+            btn.onclick = () => insertSymbol(s);
+            el.appendChild(btn);
+        });
+    }
+}
+
+function initEditors() {
+    const m = document.getElementById('math-editor');
+    m.addEventListener('input', () => { 
+        const v = m.value, e = expandLatex(v); 
+        if (e !== v) { const d = e.length - v.length, st = m.selectionStart; m.value = e; m.selectionStart = m.selectionEnd = st + d; } 
+        updateStats('math'); saveContent(); 
+    });
+    document.getElementById('python-editor').addEventListener('input', () => { updateStats('python'); saveContent(); });
+    document.getElementById('jax-editor').addEventListener('input', () => { updateStats('jax'); saveContent(); });
+    
+    m.value = '# PhysLang Example\nlet \u03b2 = 1.0\nlet x = 5\nlet y = x\u00b2 + 2\u00d7x + 1\n\n# E = mc\u00b2\nlet c = 3e8\nlet m = 1.0\nlet E = m\u00d7c\u00b2\n\ncompute \u2211(n, 1, 10, n\u00b2)';
+    document.getElementById('python-editor').value = '# Click "Generate Code" in Math tab';
+    document.getElementById('jax-editor').value = '# Click "Generate Code" in Math tab';
+    updateStats('math'); updateStats('python'); updateStats('jax');
+}
+
+function initModal() {
+    document.getElementById('confirm-modal').addEventListener('click', e => { if (e.target.id === 'confirm-modal') closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+}
+
+function expandLatex(t) { 
+    let r = t; 
+    const sorted = Object.entries(LATEX).sort((a,b) => b[0].length - a[0].length);
+    for (const [k, v] of sorted) r = r.split(k).join(v);
+    return r; 
+}
+
+// ============ THE REAL COMPILER ============
+function compileToPython(code) {
+    const lines = code.split('\n');
+    const out = ['"""', 'Generated by PhysLang IDE', '"""', '', 'import numpy as np', 'from numpy import sin, cos, tan, exp, log, sqrt', 'from numpy.linalg import det, norm, inv', 'from scipy import integrate', ''];
+    
+    for (let line of lines) {
+        line = line.trim();
+        if (!line) { out.push(''); continue; }
+        if (line.startsWith('#')) { out.push(line); continue; }
+        
+        let py = line;
+        
+        // 1. Unicode operators -> Python
+        py = py.replace(/\u00d7/g, '*');  // multiplication sign
+        py = py.replace(/\u00f7/g, '/');  // division sign
+        py = py.replace(/\u00b7/g, '*');  // middle dot
+        py = py.replace(/\u2212/g, '-');  // minus sign
+        py = py.replace(/\u00b1/g, '+');  // plus-minus
+        py = py.replace(/\u2264/g, '<='); // less than or equal
+        py = py.replace(/\u2265/g, '>='); // greater than or equal
+        py = py.replace(/\u2260/g, '!='); // not equal
+        
+        // 2. Greek letters -> ASCII
+        for (const [g, a] of Object.entries(GREEK_TO_PY)) {
+            py = py.split(g).join(a);
+        }
+        
+        // 3. Superscripts: x\u00b2 -> (x)**2
+        py = py.replace(/([a-zA-Z_][a-zA-Z0-9_]*|\d+|\))([\\u2070\\u00b9\\u00b2\\u00b3\\u2074-\\u2079\\u207f]+)/g, function(m, base, sups) {
+            let exp = '';
+            for (let c of sups) { exp += SUP_TO_DIGIT[c] || c; }
+            return '(' + base + ')**' + exp;
+        });
+        
+        // 4. Subscripts: x\u2081 -> x_1
+        py = py.replace(/([a-zA-Z_][a-zA-Z0-9_]*)([\\u2080-\\u2089]+)/g, function(m, base, subs) {
+            let sub = '';
+            for (let c of subs) { sub += SUB_TO_DIGIT[c] || c; }
+            return base + '_' + sub;
+        });
+        
+        // 5. \u2211(var, start, end, expr) -> sum comprehension
+        py = py.replace(/\u2211\s*\(\s*(\w+)\s*,\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^)]+)\)/g, 
+            function(m, idx, start, end, expr) {
+                return 'sum(' + expr.trim() + ' for ' + idx + ' in range(int(' + start.trim() + '), int(' + end.trim() + ')+1))';
+            });
+        
+        // 6. \u222b(expr, var, a, b) -> integrate.quad
+        py = py.replace(/\u222b\s*\(\s*([^,]+)\s*,\s*(\w+)\s*,\s*([^,]+)\s*,\s*([^)]+)\)/g, 
+            function(m, expr, v, a, b) {
+                return 'integrate.quad(lambda ' + v + ': ' + expr.trim() + ', ' + a.trim() + ', ' + b.trim() + ')[0]';
+            });
+        
+        // 7. \u221a(x) or \u221ax -> np.sqrt
+        py = py.replace(/\u221a\(([^)]+)\)/g, 'np.sqrt($1)');
+        py = py.replace(/\u221a([a-zA-Z_][a-zA-Z0-9_]*)/g, 'np.sqrt($1)');
+        
+        // 8. let keyword
+        if (py.startsWith('let ')) py = py.substring(4);
+        
+        // 9. compute keyword
+        if (py.startsWith('compute ')) {
+            out.push('result = ' + py.substring(8));
+            out.push('print(f"Result: {result}")');
+            continue;
+        }
+        
+        // 10. Legacy sum/integrate syntax
+        py = py.replace(/sum\s*\(\s*(\w+)\s*,\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^)]+)\)/g, 
+            function(m, idx, start, end, expr) {
+                return 'sum(' + expr.trim() + ' for ' + idx + ' in range(int(' + start.trim() + '), int(' + end.trim() + ')+1))';
+            });
+        py = py.replace(/integrate\s*\(\s*([^,]+)\s*,\s*(\w+)\s*,\s*([^,]+)\s*,\s*([^)]+)\)/g, 
+            function(m, expr, v, a, b) {
+                return 'integrate.quad(lambda ' + v + ': ' + expr.trim() + ', ' + a.trim() + ', ' + b.trim() + ')[0]';
+            });
+        
+        out.push(py);
+    }
+    return out.join('\n');
+}
+
+function compileToJax(code) {
+    let jax = compileToPython(code);
+    jax = jax.replace('import numpy as np', 'import jax\nimport jax.numpy as jnp');
+    jax = jax.replace(/\bnp\./g, 'jnp.');
+    jax = jax.replace('from numpy import', 'from jax.numpy import');
+    jax = jax.replace('from numpy.linalg import', 'from jax.numpy.linalg import');
+    jax = jax.replace('from scipy import integrate', '# Note: JAX integration differs from scipy');
+    return jax;
+}
+
+function generateCode() { 
+    const m = document.getElementById('math-editor').value; 
+    document.getElementById('python-editor').value = compileToPython(m); 
+    document.getElementById('jax-editor').value = compileToJax(m); 
+    updateStats('python'); updateStats('jax'); saveContent(); 
+    setStatus('math', 'Code generated!', true); 
+}
+
+function switchView(v) { 
+    currentView = v; 
+    document.querySelectorAll('.tab').forEach(t => { 
+        t.classList.remove('active-math','active-python','active-jax'); 
+        if (t.dataset.view === v) t.classList.add('active-' + v); 
+    }); 
+    ['math','python','jax'].forEach(p => document.getElementById(p + '-panel').classList.toggle('hidden', p !== v)); 
+}
+
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('hidden'); }
+
+function insertSymbol(s) { 
+    const e = document.getElementById(currentView + '-editor'); 
+    if (!e) return; 
+    const p = e.selectionStart; 
+    e.value = e.value.slice(0, p) + s + e.value.slice(e.selectionEnd); 
+    e.selectionStart = e.selectionEnd = p + s.length; 
+    e.focus(); updateStats(currentView); saveContent(); 
+}
+
+function updateStats(v) { const e = document.getElementById(v + '-editor'), s = document.getElementById(v + '-stats'); if (e && s) s.textContent = e.value.split('\n').length + ' lines'; }
+function setStatus(v, m, ok) { const s = document.getElementById(v + '-status'); if (s) { s.textContent = m; s.classList.toggle('success', ok); setTimeout(() => s.textContent = '', 3000); } }
+function copyContent(v) { const e = document.getElementById(v + '-editor'); if (e) navigator.clipboard.writeText(e.value).then(() => setStatus(v, 'Copied!', true)); }
+
+function clearContent(v) {
+    const e = document.getElementById(v + '-editor');
+    if (!e || !e.value.trim()) return;
+    pendingClear = v;
+    document.getElementById('confirm-modal').classList.remove('hidden');
+    document.getElementById('modal-confirm-btn').onclick = () => {
+        if (pendingClear) { const ed = document.getElementById(pendingClear + '-editor'); if (ed) { ed.value = ''; updateStats(pendingClear); saveContent(); setStatus(pendingClear, 'Cleared', true); } }
+        closeModal();
+    };
+}
+
+function closeModal() { document.getElementById('confirm-modal').classList.add('hidden'); pendingClear = null; }
+
+function downloadFile(t) { 
+    let c, f; 
+    switch(t) { case 'txt': c = document.getElementById('math-editor').value; f = 'physlang.txt'; break; case 'py': c = document.getElementById('python-editor').value; f = 'physlang.py'; break; case 'jax': c = document.getElementById('jax-editor').value; f = 'physlang_jax.py'; break; default: return; } 
+    const b = new Blob([c], {type:'text/plain'}), u = URL.createObjectURL(b), a = document.createElement('a'); 
+    a.href = u; a.download = f; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u); 
+    setStatus(currentView, 'Downloaded ' + f, true); 
+}
+
+function saveContent() { try { localStorage.setItem('pl-m', document.getElementById('math-editor').value); localStorage.setItem('pl-p', document.getElementById('python-editor').value); localStorage.setItem('pl-j', document.getElementById('jax-editor').value); } catch(e) {} }
+function loadContent() { try { const m = localStorage.getItem('pl-m'), p = localStorage.getItem('pl-p'), j = localStorage.getItem('pl-j'); if (m) document.getElementById('math-editor').value = m; if (p) document.getElementById('python-editor').value = p; if (j) document.getElementById('jax-editor').value = j; updateStats('math'); updateStats('python'); updateStats('jax'); } catch(e) {} }
+    </script>
+</body>
+</html>
